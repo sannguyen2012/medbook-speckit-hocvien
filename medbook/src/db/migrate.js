@@ -54,6 +54,33 @@ async function migrate() {
       on appointments(slot_id)
       where status in ('booked', 'confirmed');
 
+    create table if not exists waiting_list_entries (
+      id serial primary key,
+      patient_id integer not null references patients(id),
+      doctor_id integer references doctors(id),
+      specialization_id integer not null references specializations(id),
+      preferred_date date not null,
+      preferred_start_time time,
+      preferred_end_time time,
+      priority varchar(20) not null default 'normal' check (priority in ('normal', 'medium', 'high')),
+      status varchar(20) not null default 'waiting' check (status in ('waiting', 'offered', 'fulfilled', 'cancelled', 'paused')),
+      decline_count integer not null default 0 check (decline_count >= 0),
+      replace_appointment_id integer references appointments(id),
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now(),
+      check (
+        (preferred_start_time is null and preferred_end_time is null)
+        or (preferred_start_time is not null and preferred_end_time is not null and preferred_end_time > preferred_start_time)
+      )
+    );
+
+    create unique index if not exists one_active_waiting_entry_per_patient_target
+      on waiting_list_entries(patient_id, specialization_id, coalesce(doctor_id, 0), preferred_date)
+      where status in ('waiting', 'offered');
+
+    create index if not exists idx_waiting_list_matching
+      on waiting_list_entries(specialization_id, doctor_id, preferred_date, status, priority, created_at, id);
+
   `);
 }
 

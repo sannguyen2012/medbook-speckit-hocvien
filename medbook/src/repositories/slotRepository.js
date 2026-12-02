@@ -87,11 +87,42 @@ async function updateSlot({ id, startTime, endTime, status }) {
   return rows[0] ? findDetailedById(rows[0].id) : null;
 }
 
+async function listAvailableByTarget({
+  doctorId,
+  specializationId,
+  date,
+  startTime,
+  endTime,
+  minStartTime = null,
+}) {
+  const params = [date];
+  const filters = ["s.status = 'available'", "s.date = $1"];
+  if (doctorId) {
+    params.push(doctorId);
+    filters.push(`s.doctor_id = $${params.length}`);
+  } else if (specializationId) {
+    params.push(specializationId);
+    filters.push(`d.specialization_id = $${params.length}`);
+  }
+  if (minStartTime) {
+    params.push(minStartTime);
+    filters.push(`s.start_time > $${params.length}::time`);
+  }
+  if (startTime && endTime) {
+    params.push(startTime);
+    filters.push(`s.start_time >= $${params.length}::time`);
+    params.push(endTime);
+    filters.push(`s.end_time <= $${params.length}::time`);
+  }
+  return query(slotSelect(`where ${filters.join(" and ")}`), params);
+}
+
 module.exports = {
   slotSelect,
   listAvailable,
   listAllUpcoming,
   listAvailableByDoctor,
+  listAvailableByTarget,
   createSlot,
   findDetailedById,
   findForUpdate,

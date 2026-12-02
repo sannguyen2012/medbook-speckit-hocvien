@@ -87,6 +87,32 @@ async function confirmBooked(id) {
   return rows[0] || null;
 }
 
+async function findActiveConflictsForPatient({
+  patientId,
+  date,
+  startTime = null,
+  endTime = null,
+  excludeAppointmentId = null,
+}) {
+  const params = [patientId, date];
+  const filters = [
+    "a.patient_id = $1",
+    "a.status in ('booked', 'confirmed')",
+    "s.date = $2",
+  ];
+  if (excludeAppointmentId) {
+    params.push(excludeAppointmentId);
+    filters.push(`a.id <> $${params.length}`);
+  }
+  if (startTime && endTime) {
+    params.push(endTime);
+    filters.push(`s.start_time < $${params.length}::time`);
+    params.push(startTime);
+    filters.push(`s.end_time > $${params.length}::time`);
+  }
+  return query(appointmentSelect(`where ${filters.join(" and ")}`), params);
+}
+
 module.exports = {
   appointmentSelect,
   findDetailedById,
@@ -97,4 +123,5 @@ module.exports = {
   updateStatus,
   countActiveBySlot,
   confirmBooked,
+  findActiveConflictsForPatient,
 };
