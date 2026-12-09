@@ -1,4 +1,5 @@
 import { state, labels } from "./state.js";
+import { isDemoMockMode, mockApi } from "./mockApi.js";
 
 export const el = (id) => document.getElementById(id);
 
@@ -32,6 +33,9 @@ export function toast(message) {
 }
 
 export async function api(path, options = {}) {
+  if (isDemoMockMode()) {
+    return mockApi(path, options);
+  }
   const headers = {
     "Content-Type": "application/json",
     ...(options.headers || {}),

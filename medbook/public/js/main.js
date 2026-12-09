@@ -1,5 +1,6 @@
 import { state } from "./state.js";
 import { el, roleLabel, today, toast } from "./api.js";
+import { isDemoMockMode } from "./mockApi.js";
 import { empty as emptyState } from "./ui.js";
 import {
   fillLoginFromQuickAccount,
@@ -92,7 +93,9 @@ async function loadAll() {
   } else {
     await Promise.all([loadStaffAppointments(), loadManageSlots()]);
   }
-  el("apiStatus").textContent = "Đã kết nối";
+  el("apiStatus").textContent = isDemoMockMode()
+    ? "Chế độ Demo (trình duyệt)"
+    : "Đã kết nối";
 }
 
 async function loadAfterLogin() {

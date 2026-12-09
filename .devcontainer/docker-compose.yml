@@ -1,0 +1,31 @@
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/javascript-node:20
+    volumes:
+      - ../..:/workspaces:cached
+    command: sleep infinity
+    environment:
+      PORT: "4300"
+      DEMO_AUTH_ENABLED: "true"
+      DATABASE_URL: postgres://medbook:medbook@db:5432/medbook
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: medbook
+      POSTGRES_PASSWORD: medbook
+      POSTGRES_DB: medbook
+    volumes:
+      - medbook_codespace_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medbook -d medbook"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  medbook_codespace_pgdata:
