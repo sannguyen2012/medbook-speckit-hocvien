@@ -198,6 +198,49 @@
             </header>
             <div id="myAppointments" class="rail-wrap"></div>
           </section>
+
+          <section id="waitingListPanel" class="panel">
+            <header class="panel-head">
+              <div>
+                <h2>Danh sách chờ khám</h2>
+                <p>Đăng ký chờ khi bác sĩ hoặc chuyên khoa đã kín lịch (Day 3 — TASK-01).</p>
+              </div>
+            </header>
+
+            <form id="waitingListForm" class="newslot">
+              <div class="newslot-times">
+                <label class="field">
+                  <span class="field-label">Chuyên khoa</span>
+                  <select id="wlSpecialization"></select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Bác sĩ (tùy chọn)</span>
+                  <select id="wlDoctor"></select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Ngày khám mong muốn</span>
+                  <input id="wlDate" type="date" />
+                </label>
+              </div>
+              <div class="newslot-times">
+                <label class="field">
+                  <span class="field-label">Giờ bắt đầu (tùy chọn)</span>
+                  <input id="wlStart" type="time" />
+                </label>
+                <label class="field">
+                  <span class="field-label">Giờ kết thúc (tùy chọn)</span>
+                  <input id="wlEnd" type="time" />
+                </label>
+                <label class="field">
+                  <span class="field-label">Đổi sớm hơn lịch hiện tại (tùy chọn)</span>
+                  <select id="wlReplaceAppointment"></select>
+                </label>
+              </div>
+              <button type="submit" class="btn btn--primary">Đăng ký danh sách chờ</button>
+            </form>
+
+            <div id="wlResult" class="wl-result hidden" role="status" aria-live="polite"></div>
+          </section>
         </section>
 
         <!-- ───────────  NHÂN VIÊN  ─────────── -->

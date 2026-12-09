@@ -14,6 +14,7 @@ import {
   loadMyAppointments,
   loadSlots,
   loadSpecializations,
+  registerWaitingList,
 } from "./views/patient.js";
 import {
   createSlot,
@@ -49,6 +50,7 @@ const NAV = {
     ["patientView", "Tổng quan"],
     ["doctorList", "Tìm bác sĩ"],
     ["myAppointments", "Lịch của tôi"],
+    ["waitingListPanel", "Danh sách chờ"],
   ],
   staff: [
     ["staffView", "Tổng quan"],
@@ -133,6 +135,7 @@ function bindEvents() {
   });
   el("slotDate").addEventListener("change", guard(() => loadSlots()));
   el("refreshMyAppointments").addEventListener("click", guard(loadMyAppointments));
+  el("waitingListForm").addEventListener("submit", guard(registerWaitingList));
 
   el("staffDate").addEventListener("change", guard(loadAll));
   el("loadStaffAppointments").addEventListener("click", guard(loadStaffAppointments));
@@ -145,6 +148,7 @@ function bindEvents() {
 async function boot() {
   try {
     el("slotDate").value = today();
+    el("wlDate").value = today();
     el("staffDate").value = today();
     el("newSlotDate").value = today();
     syncThemeButton(activeTheme());

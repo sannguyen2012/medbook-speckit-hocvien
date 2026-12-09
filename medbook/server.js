@@ -51,7 +51,7 @@ async function migrateAndSeed(options = {}) {
 async function start() {
   await waitForDatabase();
   await migrateAndSeed();
-  app.listen(PORT, () => {
+  app.listen(PORT, "0.0.0.0", () => {
     console.log(`MedBook đang chạy tại http://localhost:${PORT}`);
   });
 }

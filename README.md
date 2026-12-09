@@ -99,6 +99,23 @@ Tại màn hình đăng nhập, bạn có thể **chọn nhanh** trong ô **Tài
    - Trạng thái lịch chuyển sang **Đã hủy**.
    - Khung giờ tương ứng tự động trống trở lại để người khác có thể đặt.
 
+### Luồng 5 — Đăng ký danh sách chờ (Day 3 — `TASK-01`, `POST /api/waiting-list`)
+Đăng nhập bằng tài khoản **Bệnh nhân** (ví dụ `huy@medbook.local`), cuộn xuống mục **Danh sách chờ khám** để test thủ công các nhánh nghiệp vụ:
+1. **Đăng ký thành công (`201 Created`, `AC-01.1`):**
+   - Chọn bác sĩ **BS. Hoàng Anh Tuấn** (hoặc chọn ngày đã kín lịch / không có slot trống, ví dụ 3 ngày tới) → bấm **Đăng ký danh sách chờ**.
+   - **Kết quả:** Hiện khung xanh *Đã vào danh sách chờ (#...)* với trạng thái `waiting` (không lộ `priority`).
+2. **Chặn trùng đăng ký (`409 Conflict`, `AC-01.3`):**
+   - Bấm **Đăng ký danh sách chờ** thêm lần nữa với cùng bác sĩ và ngày đó.
+   - **Kết quả:** Hiện khung đỏ báo *"Bạn đã đăng ký danh sách chờ cho mục tiêu và ngày khám này"*.
+3. **Điều hướng đặt trực tiếp khi còn giờ trống (`200 OK`, `AC-01.2`, `BR#7`):**
+   - Chọn bác sĩ/ngày đang còn khung giờ trống (ví dụ **BS. Nguyễn Thu Mai** vào **ngày mai**) → bấm **Đăng ký danh sách chờ**.
+   - **Kết quả:** Hiện khung vàng *"Hiện vẫn còn khung giờ trống phù hợp, vui lòng đặt lịch trực tiếp"* kèm danh sách slot có nút **Giữ chỗ** ngay bên dưới.
+4. **Kiểm tra dữ liệu lỗi (`400`, `BR#1`, `AC-01.3`):**
+   - Chọn **Chuyên khoa** *Da liễu* nhưng chọn **Bác sĩ** *BS. Phạm Mạnh Hùng* (Tim mạch) → báo *"Bác sĩ không thuộc chuyên khoa đã chọn"*.
+   - Chọn **Ngày khám mong muốn** trong quá khứ → báo *"Ngày khám không được nằm trong quá khứ"*.
+5. **Trùng lịch hẹn & Đổi lịch sớm hơn (`409` / `201`, `BR#2`, `Q9`):**
+   - Đăng nhập `an@medbook.local` (đang có lịch hôm nay), thử đăng ký chờ trong hôm nay mà bỏ trống ô **Đổi sớm hơn lịch hiện tại** → báo trùng lịch hẹn. Chọn lịch hiện tại trong ô thay thế và nhập khung giờ sớm hơn → được phép đăng ký.
+
 ### Các chi tiết khác có thể test thêm
 - **Giao diện Sáng / Tối:** Bấm nút **Giao diện tối** ở cuối thanh bên trái (trạng thái được lưu lại khi tải lại trang).
 - **Giữ phiên đăng nhập:** Nhấn `F5` (tải lại trang) khi đã đăng nhập — hệ thống tự khôi phục phiên thay vì bắt đăng nhập lại.

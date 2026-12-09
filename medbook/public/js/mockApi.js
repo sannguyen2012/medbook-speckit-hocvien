@@ -66,13 +66,21 @@ function createInitialDb() {
       { id: 1, patientId: 1, slotId: 2, status: "booked", type: "in_person" },
       { id: 2, patientId: 2, slotId: 7, status: "confirmed", type: "online" },
     ],
+    waitingList: [],
   };
 }
 
+let didReset = false;
+
 function loadDb() {
   const params = new URLSearchParams(window.location.search);
-  if (params.get("reset") === "1") {
+  if (!didReset && params.get("reset") === "1") {
+    didReset = true;
     localStorage.removeItem(STORAGE_KEY);
+    params.delete("reset");
+    const qs = params.toString();
+    const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+    window.history.replaceState({}, "", cleanUrl);
   }
   const raw = localStorage.getItem(STORAGE_KEY);
   if (raw) {
@@ -140,6 +148,17 @@ function decorateAppointment(db, appt) {
 
 function byDateTime(a, b) {
   return `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`);
+}
+
+function currentTimeHHMM() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
+function timesOverlap(startA, endA, startB, endB) {
+  if (!startA || !endA) return true;
+  return startA < endB && startB < endA;
 }
 
 export function isDemoMockMode() {
@@ -344,6 +363,155 @@ export async function mockApi(path, options = {}) {
     }
     saveDb(db);
     return decorateSlot(db, slot);
+  }
+
+  if (method === "POST" && pathname === "/api/waiting-list") {
+    const user = requireUser(db);
+    if (user.role !== "patient") {
+      throw new Error("Chỉ bệnh nhân mới được đăng ký danh sách chờ.");
+    }
+    if (!user.patientId) {
+      throw new Error("Tài khoản không gắn hồ sơ bệnh nhân");
+    }
+
+    const todayStr = shiftDate(0);
+    const nowTime = currentTimeHHMM();
+    const preferredDate = String(body.preferredDate || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(preferredDate)) {
+      throw new Error("Ngày khám không hợp lệ (định dạng YYYY-MM-DD)");
+    }
+    if (preferredDate < todayStr) {
+      throw new Error("Ngày khám không được nằm trong quá khứ");
+    }
+
+    const doctorId = body.doctorId ? Number(body.doctorId) : null;
+    const specializationId = body.specializationId ? Number(body.specializationId) : null;
+    if (!doctorId && !specializationId) {
+      throw new Error("Cần chọn bác sĩ hoặc chuyên khoa");
+    }
+
+    const startTime = body.preferredStartTime ? String(body.preferredStartTime).trim() : null;
+    const endTime = body.preferredEndTime ? String(body.preferredEndTime).trim() : null;
+    if (startTime || endTime) {
+      if (!startTime || !endTime) {
+        throw new Error("Cần cung cấp đầy đủ giờ bắt đầu và giờ kết thúc");
+      }
+      if (endTime <= startTime) {
+        throw new Error("Giờ kết thúc phải lớn hơn giờ bắt đầu");
+      }
+      if (preferredDate === todayStr && endTime <= nowTime) {
+        throw new Error("Khung giờ khám mong muốn đã trôi qua");
+      }
+    }
+
+    let doctor = null;
+    let resolvedSpecId = specializationId;
+    if (doctorId) {
+      doctor = db.doctors.find((item) => item.id === doctorId);
+      if (!doctor) throw new Error("Không tìm thấy bác sĩ");
+      if (specializationId && doctor.specializationId !== specializationId) {
+        throw new Error("Bác sĩ không thuộc chuyên khoa đã chọn");
+      }
+      resolvedSpecId = doctor.specializationId;
+    }
+    const spec = db.specializations.find((item) => item.id === resolvedSpecId);
+    if (!spec) throw new Error("Không tìm thấy chuyên khoa");
+
+    const replaceAppointmentId = body.replaceAppointmentId
+      ? Number(body.replaceAppointmentId)
+      : null;
+    if (replaceAppointmentId) {
+      const existing = db.appointments.find((item) => item.id === replaceAppointmentId);
+      if (!existing) throw new Error("Không tìm thấy lịch hẹn cần thay thế");
+      if (existing.patientId !== user.patientId) {
+        throw new Error("Không đủ quyền thao tác trên lịch hẹn này");
+      }
+      if (!["booked", "confirmed"].includes(existing.status)) {
+        throw new Error("Lịch hẹn cần thay thế không còn hoạt động");
+      }
+      const existingSlot = db.slots.find((item) => item.id === existing.slotId);
+      if (existingSlot && preferredDate > existingSlot.date) {
+        throw new Error("Ngày chờ khám phải sớm hơn hoặc cùng ngày với lịch hẹn hiện tại");
+      }
+      if (
+        existingSlot &&
+        preferredDate === existingSlot.date &&
+        startTime &&
+        startTime >= existingSlot.startTime
+      ) {
+        throw new Error("Khung giờ chờ phải sớm hơn lịch hẹn hiện tại");
+      }
+    }
+
+    const hasConflict = db.appointments.some((appt) => {
+      if (appt.patientId !== user.patientId) return false;
+      if (!["booked", "confirmed"].includes(appt.status)) return false;
+      if (replaceAppointmentId && appt.id === replaceAppointmentId) return false;
+      const slot = db.slots.find((item) => item.id === appt.slotId);
+      if (!slot || slot.date !== preferredDate) return false;
+      return timesOverlap(startTime, endTime, slot.startTime, slot.endTime);
+    });
+    if (hasConflict) {
+      throw new Error("Bạn đã có lịch hẹn hoạt động trùng thời gian này");
+    }
+
+    const availableSlots = db.slots
+      .filter((slot) => {
+        if (slot.status !== "available" || slot.date !== preferredDate) return false;
+        if (preferredDate === todayStr && slot.startTime < nowTime) return false;
+        if (doctorId && slot.doctorId !== doctorId) return false;
+        if (!doctorId) {
+          const slotDoc = db.doctors.find((item) => item.id === slot.doctorId);
+          if (!slotDoc || slotDoc.specializationId !== resolvedSpecId) return false;
+        }
+        return timesOverlap(startTime, endTime, slot.startTime, slot.endTime);
+      })
+      .map((slot) => decorateSlot(db, slot))
+      .sort(byDateTime);
+
+    if (availableSlots.length > 0) {
+      return {
+        action: "redirect_to_booking",
+        message: "Hiện vẫn còn khung giờ trống phù hợp, vui lòng đặt lịch trực tiếp",
+        bookingEndpoint: "/api/appointments",
+        availableSlots,
+      };
+    }
+
+    db.waitingList = db.waitingList || [];
+    const duplicate = db.waitingList.some(
+      (entry) =>
+        entry.patientId === user.patientId &&
+        entry.status === "waiting" &&
+        (entry.doctorId ?? null) === (doctorId ?? null) &&
+        entry.specializationId === resolvedSpecId &&
+        entry.preferredDate === preferredDate,
+    );
+    if (duplicate) {
+      throw new Error("Bạn đã đăng ký danh sách chờ cho mục tiêu và ngày khám này");
+    }
+
+    const nextId = db.waitingList.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+    const created = {
+      id: nextId,
+      patientId: user.patientId,
+      doctorId,
+      doctorName: doctor ? doctor.name : null,
+      specializationId: resolvedSpecId,
+      specialization: spec.name,
+      preferredDate,
+      preferredStartTime: startTime,
+      preferredEndTime: endTime,
+      status: "waiting",
+      replaceAppointmentId,
+      createdAt: new Date().toISOString(),
+    };
+    db.waitingList.push(created);
+    saveDb(db);
+    return {
+      ...created,
+      message: "Đã đăng ký vào danh sách chờ thành công",
+    };
   }
 
   throw new Error(`Chế độ Demo chưa hỗ trợ endpoint ${method} ${pathname}.`);

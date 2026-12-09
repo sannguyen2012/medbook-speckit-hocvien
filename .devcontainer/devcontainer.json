@@ -3,15 +3,11 @@
   "dockerComposeFile": "docker-compose.yml",
   "service": "app",
   "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
-  "forwardPorts": [4300, 5432],
+  "forwardPorts": [4300],
   "portsAttributes": {
     "4300": {
       "label": "MedBook App & UI",
-      "onAutoForward": "openBrowser"
-    },
-    "5432": {
-      "label": "PostgreSQL",
-      "onAutoForward": "silent"
+      "onAutoForward": "notify"
     }
   },
   "postCreateCommand": "cd medbook && npm ci && npm run db:migrate && npm run db:seed",

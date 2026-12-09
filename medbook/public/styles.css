@@ -1325,3 +1325,48 @@ select {
     scroll-behavior: auto !important;
   }
 }
+
+/* ─────────────────────────────  DANH SÁCH CHỜ (TASK-01)  ───────────────────────────── */
+
+.wl-result {
+  margin-top: var(--gap-4);
+  padding: var(--gap-3) var(--gap-4);
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+}
+
+.wl-result--ok {
+  border-color: var(--ok-line);
+  background: var(--ok-tint);
+}
+
+.wl-result--warn {
+  border-color: var(--warn-line);
+  background: var(--warn-tint);
+}
+
+.wl-result--bad {
+  border-color: var(--bad-line);
+  background: var(--bad-tint);
+  color: var(--bad);
+}
+
+.wl-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-2);
+  margin-bottom: var(--gap-2);
+  font-weight: 600;
+}
+
+.wl-result-meta {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.wl-result-slots {
+  margin-top: var(--gap-3);
+}
